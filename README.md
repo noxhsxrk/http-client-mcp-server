@@ -1,4 +1,4 @@
-# ACW Repo Reader (HTTP Client MCP Server)
+# http-client-mcp-server
 
 A Model Context Protocol (MCP) server that provides a set of tools to explore and read files from a repository. This is specifically designed to help AI agents understand and navigate large codebases.
 
