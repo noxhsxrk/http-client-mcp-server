@@ -21,7 +21,7 @@ const IGNORED_DIRS = [
 ];
 const MAX_SEARCH_RESULTS = 50;
 const MAX_LIST_ENTRIES = 100;
-const MAX_FILE_SIZE_BYTES = 100 * 1024; // 100KB
+const MAX_FILE_SIZE_BYTES = 100 * 1024;
 
 function pruneOpenApiObject(obj: any): any {
   if (!obj || typeof obj !== "object") return obj;
@@ -42,9 +42,6 @@ function pruneOpenApiObject(obj: any): any {
   return pruned;
 }
 
-/**
- * Minifies JSON code blocks in Markdown.
- */
 function minifyJsonInMarkdown(text: string): string {
   return text.replace(/```json([\s\S]*?)```/g, (match, jsonStr) => {
     try {
@@ -56,9 +53,6 @@ function minifyJsonInMarkdown(text: string): string {
   });
 }
 
-/**
- * Flattens Markdown tables into concise bulleted lists.
- */
 function flattenMarkdownTables(text: string): string {
   const lines = text.split("\n");
   const result: string[] = [];
@@ -81,7 +75,6 @@ function flattenMarkdownTables(text: string): string {
         continue;
       }
 
-      // It's a data row
       if (cells.length > 0) {
         const formatted = cells
           .map((cell, i) => {
@@ -116,7 +109,7 @@ function optimizeMarkdown(text: string): string {
 
   const seenBlocks = new Set<string>();
   optimized = optimized.replace(/```[\s\S]*?```/g, (match) => {
-    const cleaned = match.replace(/\s/g, ""); // canonicalize
+    const cleaned = match.replace(/\s/g, "");
     if (seenBlocks.has(cleaned) && cleaned.length > 50) {
       return "[Same body as above]";
     }
@@ -401,7 +394,7 @@ async function handleReadSpecificEndpoint(args: any) {
     };
 
     return {
-      content: [{ type: "text", text: yaml.dump(result) }],
+      content: [{ type: "text", text: JSON.stringify(result) }],
     };
   } catch (error: any) {
     return {
@@ -424,7 +417,10 @@ async function handleListDirectory(args: any) {
   try {
     const files = await fs.readdir(fullDirPath, { withFileTypes: true });
     let fileList = files
-      .filter((d) => !IGNORED_DIRS.includes(d.name))
+      .filter(
+        (dirent) =>
+          !dirent.name.startsWith(".") && !IGNORED_DIRS.includes(dirent.name),
+      )
       .map(
         (dirent) =>
           `${dirent.isDirectory() ? "[DIR]" : "[FILE]"} ${dirent.name}`,
@@ -463,7 +459,7 @@ async function findFilesRecursive(
   const list = await fs.readdir(dir, { withFileTypes: true });
 
   for (const file of list) {
-    if (file.isDirectory() && IGNORED_DIRS.includes(file.name)) {
+    if (file.name.startsWith(".") || IGNORED_DIRS.includes(file.name)) {
       continue;
     }
 
