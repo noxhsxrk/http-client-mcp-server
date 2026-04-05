@@ -5,35 +5,14 @@ A Model Context Protocol (MCP) server that provides a set of tools to explore an
 ## Features
 
 - **read_api_spec**: Read the content of any file within the configured repository.
-- **list_directory**: List files and subdirectories recursively.
+- **list_directory**: List files and subdirectories.
 - **search_files**: Search for files across the entire repository using keywords.
-
-## Installation
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/noxhsxrk/http-client-mcp-server
-cd http-client-mcp-server
-```
-
-### 2. Install Dependencies
-
-```bash
-npm install
-```
-
-### 3. Build the Project
-
-```bash
-npm run build
-```
 
 ---
 
-## Configuration
+## Quick Start (No Install)
 
-To use this server with your favorite AI tools, you need to point them to the `index.js` file (after building) and provide the `REPO_BASE_PATH` environment variable.
+The easiest way to use this server is via `npx`. You can provide the target repository path as a command-line argument.
 
 ### 1. Antigravity
 
@@ -43,70 +22,23 @@ Add the following to your `~/.gemini/antigravity/mcp_config.json`:
 {
   "mcpServers": {
     "acw-repo-reader": {
-      "command": "node",
-      "args": ["/absolute/path/to/http-client-mcp-server/index.js"],
-      "env": {
-        "REPO_BASE_PATH": "/absolute/path/to/your/target-repo"
-      }
+      "command": "npx",
+      "args": ["-y", "acw-repo-reader", "/absolute/path/to/your/target-repo"]
     }
   }
 }
 ```
 
-### 2. Claude Code
+### 2. Claude Desktop
 
-Use the CLI to add the server:
-
-```bash
-claude mcp add acw-repo-reader \
-  "node /absolute/path/to/http-client-mcp-server/index.js" \
-  --env REPO_BASE_PATH="/absolute/path/to/your/target-repo"
-```
-
-### 3. Claude Desktop
-
-Add to your configuration file:
-
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+Add to your `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "acw-repo-reader": {
-      "command": "node",
-      "args": ["/absolute/path/to/http-client-mcp-server/index.js"],
-      "env": {
-        "REPO_BASE_PATH": "/absolute/path/to/your/target-repo"
-      }
-    }
-  }
-}
-```
-
-### 4. Cursor
-
-1. Go to **Settings** > **Tools** > **MCP**.
-2. Click **+ Add New MCP Server**.
-3. Fill in the details:
-   - **Name**: `acw-repo-reader`
-   - **Type**: `stdio`
-   - **Command**: `node /absolute/path/to/http-client-mcp-server/index.js`
-4. For environment variables, ensuring `REPO_BASE_PATH` is set in your shell or use a wrapper script if your version of Cursor requires it.
-
-### 5. GitHub Copilot CLI
-
-Update your `~/.copilot/mcp-config.json` (or use `/mcp add` in the CLI):
-
-```json
-{
-  "mcpServers": {
-    "acw-repo-reader": {
-      "command": "node",
-      "args": ["/absolute/path/to/http-client-mcp-server/index.js"],
-      "env": {
-        "REPO_BASE_PATH": "/absolute/path/to/your/target-repo"
-      }
+      "command": "npx",
+      "args": ["-y", "acw-repo-reader", "/absolute/path/to/your/target-repo"]
     }
   }
 }
@@ -114,8 +46,39 @@ Update your `~/.copilot/mcp-config.json` (or use `/mcp add` in the CLI):
 
 ---
 
-## Environment Variables
+## Manual Installation
 
-| Variable | Description |
-| :--- | :--- |
-| `REPO_BASE_PATH` | **Required.** The absolute path to the repository you want the AI to read. |
+If you prefer to install it locally:
+
+### 1. Clone & Build
+
+```bash
+git clone https://github.com/noxhsxrk/http-client-mcp-server
+cd http-client-mcp-server
+npm install
+npm run build
+```
+
+### 2. Configuration
+
+You can point to the local `index.js` file:
+
+```json
+{
+  "mcpServers": {
+    "acw-repo-reader": {
+      "command": "node",
+      "args": ["/path/to/http-client-mcp-server/index.js", "/path/to/your/target-repo"]
+    }
+  }
+}
+```
+
+---
+
+## Configuration Options
+
+You can specify the repository path in two ways:
+
+1. Command-line Argument: `acw-repo-reader /path/to/repo` (Recommended)
+2. Environment Variable: Set `REPO_BASE_PATH=/path/to/repo`

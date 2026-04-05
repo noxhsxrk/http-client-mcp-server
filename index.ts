@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -7,10 +8,16 @@ import {
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const rawRepoPath = process.env.REPO_BASE_PATH;
+const rawRepoPath = process.env.REPO_BASE_PATH || process.argv[2];
 
 if (!rawRepoPath) {
-  console.error("Error: REPO_BASE_PATH environment variable is required.");
+  const currentPath = process.cwd();
+  console.error("Error: REPO_BASE_PATH environment variable or a command-line argument is required.");
+  console.error(`\nHint: If you want to use the current directory, the absolute path is:\n${currentPath}`);
+  console.error(`\nUsage example:\nacw-repo-reader ${currentPath}`);
+  console.error("\nTips to find your repository path:");
+  console.error("- macOS: Right-click folder + hold 'Option' key -> Select 'Copy as Pathname'");
+  console.error("- Windows: Shift + Right-click folder -> Select 'Copy as path'");
   process.exit(1);
 }
 
@@ -156,10 +163,8 @@ async function findFilesRecursive(
     if (file.isDirectory()) {
       const subResults = await findFilesRecursive(fullPath, keyword, basePath);
       results = results.concat(subResults);
-    } else {
-      if (file.name.toLowerCase().includes(keyword.toLowerCase())) {
-        results.push(path.relative(basePath, fullPath));
-      }
+    } else if (file.name.toLowerCase().includes(keyword.toLowerCase())) {
+      results.push(path.relative(basePath, fullPath));
     }
   }
   return results;
