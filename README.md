@@ -21,9 +21,9 @@ Add the following to your `~/.gemini/antigravity/mcp_config.json`:
 ```json
 {
   "mcpServers": {
-    "acw-repo-reader": {
+    "http-client-mcp-server": {
       "command": "npx",
-      "args": ["-y", "acw-repo-reader", "/absolute/path/to/your/target-repo"]
+      "args": ["-y", "http-client-mcp-server", "/absolute/path/to/your/target-repo"]
     }
   }
 }
@@ -36,9 +36,9 @@ Add to your `claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
-    "acw-repo-reader": {
+    "http-client-mcp-server": {
       "command": "npx",
-      "args": ["-y", "acw-repo-reader", "/absolute/path/to/your/target-repo"]
+      "args": ["-y", "http-client-mcp-server", "/absolute/path/to/your/target-repo"]
     }
   }
 }
@@ -66,7 +66,7 @@ You can point to the local `index.js` file:
 ```json
 {
   "mcpServers": {
-    "acw-repo-reader": {
+    "http-client-mcp-server": {
       "command": "node",
       "args": ["/path/to/http-client-mcp-server/index.js", "/path/to/your/target-repo"]
     }
@@ -80,5 +80,5 @@ You can point to the local `index.js` file:
 
 You can specify the repository path in two ways:
 
-1. Command-line Argument: `acw-repo-reader /path/to/repo` (Recommended)
+1. Command-line Argument: `http-client-mcp-server /path/to/repo` (Recommended)
 2. Environment Variable: Set `REPO_BASE_PATH=/path/to/repo`

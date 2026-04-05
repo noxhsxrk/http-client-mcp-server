@@ -1,10 +1,10 @@
 {
   "name": "http-client-mcp-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "MCP server to explore and read files from a repository",
   "main": "index.js",
   "bin": {
-    "acw-repo-reader": "./index.js"
+    "http-client-mcp-server": "./index.js"
   },
   "scripts": {
     "build": "tsc",
