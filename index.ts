@@ -8,6 +8,7 @@ import {
 import fs from "node:fs/promises";
 import path from "node:path";
 import yaml from "js-yaml";
+import { LRUCache } from "lru-cache";
 
 const IGNORED_DIRS = [
   "node_modules",
@@ -22,6 +23,20 @@ const IGNORED_DIRS = [
 const MAX_SEARCH_RESULTS = 50;
 const MAX_LIST_ENTRIES = 100;
 const MAX_FILE_SIZE_BYTES = 100 * 1024;
+
+interface CacheEntry {
+  content: string;
+  mtime: number;
+}
+
+const fileCache = new LRUCache<string, CacheEntry>({
+  max: 100,
+  ttl: 1000 * 60 * 60,
+});
+const endpointCache = new LRUCache<string, CacheEntry>({
+  max: 200,
+  ttl: 1000 * 60 * 60,
+});
 
 function pruneOpenApiObject(obj: any): any {
   if (!obj || typeof obj !== "object") return obj;
@@ -234,6 +249,15 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           required: ["keyword"],
         },
       },
+      {
+        name: "clear_cache",
+        description:
+          "Clears the internal caches for API specs and file content.",
+        inputSchema: {
+          type: "object",
+          properties: {},
+        },
+      },
     ],
   };
 });
@@ -252,6 +276,16 @@ async function handleReadApiSpec(args: any) {
 
   try {
     const stats = await fs.stat(fullPath);
+    const mtime = stats.mtimeMs;
+
+    const cacheKey = `${fullPath}:${startLine || 0}:${endLine || 0}`;
+    const cached = fileCache.get(cacheKey);
+    if (cached && cached.mtime === mtime) {
+      return {
+        content: [{ type: "text", text: cached.content }],
+      };
+    }
+
     if (stats.size > MAX_FILE_SIZE_BYTES && !startLine && !endLine) {
       return {
         content: [
@@ -273,6 +307,8 @@ async function handleReadApiSpec(args: any) {
       const end = endLine ? Math.min(lines.length, endLine) : lines.length;
       resultText = lines.slice(start, end).join("\n");
     }
+
+    fileCache.set(cacheKey, { content: resultText, mtime });
 
     return {
       content: [{ type: "text", text: resultText }],
@@ -300,6 +336,17 @@ async function handleReadSpecificEndpoint(args: any) {
   const ext = path.extname(filepath).toLowerCase();
 
   try {
+    const stats = await fs.stat(fullPath);
+    const mtime = stats.mtimeMs;
+
+    const cacheKey = JSON.stringify({ filepath, endpointPath, method });
+    const cached = endpointCache.get(cacheKey);
+    if (cached && cached.mtime === mtime) {
+      return {
+        content: [{ type: "text", text: cached.content }],
+      };
+    }
+
     const content = await fs.readFile(fullPath, "utf-8");
 
     if (ext === ".md" || ext === ".markdown") {
@@ -330,12 +377,15 @@ async function handleReadSpecificEndpoint(args: any) {
         };
       }
 
-      const result = matches
+      const resultText = matches
         .map((m) => (m.trim() ? `# ${m.trim()}` : ""))
         .join("\n\n---\n\n");
 
+      const optimized = optimizeMarkdown(resultText);
+      endpointCache.set(cacheKey, { content: optimized, mtime });
+
       return {
-        content: [{ type: "text", text: optimizeMarkdown(result) }],
+        content: [{ type: "text", text: optimized }],
       };
     }
 
@@ -393,8 +443,11 @@ async function handleReadSpecificEndpoint(args: any) {
       },
     };
 
+    const finalResult = JSON.stringify(result);
+    endpointCache.set(cacheKey, { content: finalResult, mtime });
+
     return {
-      content: [{ type: "text", text: JSON.stringify(result) }],
+      content: [{ type: "text", text: finalResult }],
     };
   } catch (error: any) {
     return {
@@ -538,10 +591,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return await handleListDirectory(args);
     case "search_files":
       return await handleSearchFiles(args);
+    case "clear_cache":
+      return await handleClearCache();
     default:
       throw new Error("Tool not found");
   }
 });
+
+async function handleClearCache() {
+  fileCache.clear();
+  endpointCache.clear();
+  return {
+    content: [{ type: "text", text: "Caches cleared successfully." }],
+  };
+}
 
 async function run() {
   const transport = new StdioServerTransport();
