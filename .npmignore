@@ -1,0 +1,20 @@
+# Source files
+*.ts
+!*.d.ts
+
+# Configs
+tsconfig.json
+.editorconfig
+.prettierrc
+.eslintrc*
+
+# Tests
+*.test.js
+*.test.ts
+index.test.ts
+
+# Output
+dist/
+node_modules/
+.npmrc
+.DS_Store
