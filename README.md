@@ -1,84 +1,90 @@
-# http-client-mcp-server
+# HTTP Client MCP Server
 
-A Model Context Protocol (MCP) server that provides a set of tools to explore and read files from a repository. This is specifically designed to help AI agents understand and navigate large codebases.
+A specialized Model Context Protocol (MCP) server designed to help AI assistants (like Claude) explore, search, and read codebase repositories and API specifications efficiently.
 
 ## Features
 
-- **read_api_spec**: Read the content of any file within the configured repository.
-- **list_directory**: List files and subdirectories.
-- **search_files**: Search for files across the entire repository using keywords.
+- **Fast Content Search**: Deep character-level search using `ripgrep` (`rg`).
+- **File Exploration**: List directories and search for files by name.
+- **API Spec Specialist**: Optimized for reading OpenAPI/Swagger specs (YAML/JSON) and Markdown documentation.
+- **Token Efficiency**: smart pruning of API specs to remove verbose descriptions and repetitive examples, saving your LLM context.
+- **Caching**: Intelligent caching for improved performance.
 
----
+## Prerequisites
 
-## Quick Start (No Install)
+- **Node.js**: Version 18 or higher.
+- **ripgrep**: High-performance search tool required for the `search_content` tool.
+  ```bash
+  # macOS
+  brew install ripgrep
+  # Windows
+  choco install ripgrep
+  ```
 
-The easiest way to use this server is via `npx`. You can provide the target repository path as a command-line argument.
+## Installation
 
-### 1. Antigravity
-
-Add the following to your `~/.gemini/antigravity/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "http-client-mcp-server": {
-      "command": "npx",
-      "args": ["-y", "http-client-mcp-server", "/absolute/path/to/your/target-repo"]
-    }
-  }
-}
-```
-
-### 2. Claude Desktop
-
-Add to your `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "http-client-mcp-server": {
-      "command": "npx",
-      "args": ["-y", "http-client-mcp-server", "/absolute/path/to/your/target-repo"]
-    }
-  }
-}
-```
-
----
-
-## Manual Installation
-
-If you prefer to install it locally:
-
-### 1. Clone & Build
+You can run this server directly using `npx`:
 
 ```bash
-git clone https://github.com/noxhsxrk/http-client-mcp-server
-cd http-client-mcp-server
-npm install
-npm run build
+npx http-client-mcp-server /path/to/your/repo
 ```
 
-### 2. Configuration
+## Configuration (Claude Desktop)
 
-You can point to the local `index.js` file:
+Add this to your `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
-    "http-client-mcp-server": {
-      "command": "node",
-      "args": ["/path/to/http-client-mcp-server/index.js", "/path/to/your/target-repo"]
+    "repo-explorer": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "http-client-mcp-server",
+        "/absolute/path/to/your/repo"
+      ]
     }
   }
 }
 ```
 
----
+## Available Tools
 
-## Configuration Options
+### 1. `search_content`
 
-You can specify the repository path in two ways:
+Search for keywords or regex patterns inside files.
+- **keyword**: The pattern to search for.
+- **file_extension**: (Optional) Filter by file type (e.g., `ts`, `go`).
 
-1. Command-line Argument: `http-client-mcp-server /path/to/repo` (Recommended)
-2. Environment Variable: Set `REPO_BASE_PATH=/path/to/repo`
+### 2. `read_api_spec`
+
+Read large files with optional line range support.
+- **filepath**: Path to the file.
+- **startLine/endLine**: (Optional) Specific lines to read.
+
+### 3. `read_specific_endpoint`
+
+Extract a specific endpoint and method from an OpenAPI spec or Markdown doc.
+- **filepath**: Spec file path.
+- **endpointPath**: e.g., `/v1/users`.
+- **method**: e.g., `get`.
+
+### 4. `list_directory`
+
+List files in a directory (ignores `node_modules`, `.git`, etc.).
+
+### 5. `search_files`
+
+Quickly find files by name.
+
+## Development
+
+```bash
+npm install
+npm run build
+npm test
+```
+
+## License
+
+ISC
