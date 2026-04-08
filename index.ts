@@ -7,7 +7,11 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import util from "node:util";
 import yaml from "js-yaml";
+
+const execFilePromise = util.promisify(execFile);
 import { LRUCache } from "lru-cache";
 
 const IGNORED_DIRS = [
@@ -244,6 +248,27 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               type: "string",
               description:
                 "Keyword to search for in filenames (e.g., 'update-address')",
+            },
+          },
+          required: ["keyword"],
+        },
+      },
+      {
+        name: "search_content",
+        description:
+          "Search for a keyword or regular expression inside file contents across the repo using ripgrep. Returns matching lines with filenames and line numbers. Supports regex patterns in the keyword parameter. Optionally filter by file extension.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            keyword: {
+              type: "string",
+              description: String.raw`Keyword or regular expression to search for inside file contents (e.g., 'MAX_FILE_SIZE_BYTES' or 'func\s+Handle')`,
+            },
+            file_extension: {
+              type: "string",
+              default: "md",
+              description:
+                "Optional file type filter (e.g., 'ts', 'go', 'js'). Maps to ripgrep -t flag.",
             },
           },
           required: ["keyword"],
@@ -579,6 +604,97 @@ async function handleSearchFiles(args: any) {
   }
 }
 
+const MAX_SEARCH_CONTENT_LINES = 50;
+
+async function checkRipgrep(): Promise<boolean> {
+  try {
+    await execFilePromise("rg", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function handleSearchContent(args: any) {
+  const keyword = typeof args?.keyword === "string" ? args.keyword : "";
+  const fileExtension =
+    typeof args?.file_extension === "string" ? args.file_extension.trim() : "";
+
+  if (!keyword) {
+    throw new Error("keyword is required");
+  }
+
+  const rgArgs = ["-n", "--no-heading", "-M", "200", keyword, REPO_BASE_PATH];
+
+  if (fileExtension) {
+    rgArgs.unshift("-t", fileExtension);
+  }
+
+  try {
+    const { stdout } = await execFilePromise("rg", rgArgs, {
+      maxBuffer: 1024 * 1024 * 10, // 10 MB
+    });
+
+    const lines = stdout.split("\n").filter(Boolean);
+    const total = lines.length;
+    const limited = lines.slice(0, MAX_SEARCH_CONTENT_LINES);
+
+    let warning = "";
+    if (total > MAX_SEARCH_CONTENT_LINES) {
+      warning = `\n\n[Showing first ${MAX_SEARCH_CONTENT_LINES} of ${total} matches. Use a more specific keyword or add file_extension to narrow results.]`;
+    }
+
+    const relativized = limited
+      .map((line) => line.replace(REPO_BASE_PATH + "/", ""))
+      .join("\n");
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Found ${total} match(es) for "${keyword}":\n\n${relativized}${warning}`,
+        },
+      ],
+    };
+  } catch (error: any) {
+    if (error.code === 1) {
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              `No matches found for "${keyword}"` +
+              (fileExtension ? ` in *.${fileExtension} files` : "") +
+              ".",
+          },
+        ],
+      };
+    }
+
+    if (error.code === "ENOENT") {
+      return {
+        content: [
+          {
+            type: "text",
+            text: "Ripgrep (rg) is not installed or not in PATH. Please install it to use this tool (e.g., 'brew install ripgrep' on macOS).",
+          },
+        ],
+        isError: true,
+      };
+    }
+
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Error running ripgrep: ${error.stderr || error.message}`,
+        },
+      ],
+      isError: true,
+    };
+  }
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
@@ -591,6 +707,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return await handleListDirectory(args);
     case "search_files":
       return await handleSearchFiles(args);
+    case "search_content":
+      return await handleSearchContent(args);
     case "clear_cache":
       return await handleClearCache();
     default:
@@ -607,6 +725,13 @@ async function handleClearCache() {
 }
 
 async function run() {
+  const isRgAvailable = await checkRipgrep();
+  if (!isRgAvailable) {
+    console.error(
+      "Warning: ripgrep (rg) is not found in your PATH. The 'search_content' tool will not work until ripgrep is installed. (Try: brew install ripgrep)",
+    );
+  }
+
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(`MCP Server "http-client-mcp-server" is running on stdio.`);
